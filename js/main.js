@@ -92,6 +92,9 @@ initSettings({
   onLangChange() {
     renderMenu(startSong);
   },
+  onRelaxedChange() {
+    renderMenu(startSong);
+  },
   onUnlockChange() {
     renderMenu(startSong);
   },
@@ -112,6 +115,7 @@ $('btn-confirm-no').addEventListener('click', closeModals);
 audio.setVolume(store.setting('volume'));
 document.documentElement.lang = i18n.lang === 'zh' ? 'zh-CN' : 'en';
 i18n.apply();
+document.fonts?.load('700 20px Fredoka'); // canvas 文字不会自动触发字体加载
 renderMenu(startSong);
 // 浏览器要求用户手势后才能出声:首次任意按下时解锁
 document.addEventListener('pointerdown', () => audio.ensure(), { once: true });

@@ -12,7 +12,9 @@ import { ParticleSystem } from './particles.js';
 import { store } from '../storage.js';
 import { t, i18n } from '../i18n.js';
 
-const GRADE_COLOR = { perfect: '#ffd166', great: '#38bdf8', good: '#c8cbe8' };
+const GRADE_COLOR = { perfect: '#f43f93', great: '#0c8fd6', good: '#0f9f6e' };
+const INK = '#4a2c6d';
+const FONT = 'Fredoka, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
 
 export class Game {
   /**
@@ -62,7 +64,7 @@ export class Game {
   start(song, theme) {
     this.stopLoop();
     this.songRef = song;
-    this.theme = theme || { bg: ['#1b2340', '#0e1226'], accent: '#7c5cff' };
+    this.theme = theme || { bg: ['#bfe9ff', '#ffe3f1'], accent: '#7c5cff', deco: ['🎵', '⭐', '🌈'] };
     this.compiled = compileChart(song);
     this.lap = 1;
     this.speedMult = 1;
@@ -73,6 +75,7 @@ export class Game {
     this.counts = { perfect: 0, great: 0, good: 0 };
     this.taps = 0;
     this.reviveUsed = false;
+    this.relaxed = !!store.setting('relaxed'); // 轻松模式:不会失败,音乐停下来等玩家
     this.playMs = 0;
     this.banner = null;          // {text, sub, t}
     this.floaters = [];          // {text, color, x, y, t}
@@ -147,6 +150,15 @@ export class Game {
 
   // ══════════ 输入 ══════════
 
+  /** 轻松模式下点错:只给一个小提示,不中断演奏 */
+  oops(lane) {
+    this.combo = 0;
+    this.floaters.push({
+      text: t('game.oops'), color: INK,
+      x: (lane + 0.5) * this.laneW, y: this.H * 0.8, t: performance.now(),
+    });
+  }
+
   tapAt(clientX, srcId) {
     const lane = Math.min(CONFIG.LANES - 1, Math.max(0, Math.floor((clientX / this.W) * CONFIG.LANES)));
     this.tap(lane, srcId);
@@ -165,16 +177,20 @@ export class Game {
 
     const i = this.expected;
     const tk = this.compiled.ticks[i];
-    if (!tk) { this.fail('wrong', lane); return; } // 圈间空档点击
+    if (!tk) { if (!this.relaxed) this.fail('wrong', lane); return; } // 圈间空档点击
 
     const laneList = this.lanes[i];
     const side = laneList.indexOf(lane);
     const already = this.hitMask[i] & (1 << side);
-    if (side === -1 || already) { this.fail('wrong', lane); return; }
+    if (side === -1 || already) {
+      if (!this.relaxed) this.fail('wrong', lane);
+      else if (!already) this.oops(lane);
+      return;
+    }
 
     // 方块还远在屏幕上方 → 视为点空
     const yBot = this.tickYBot(i);
-    if (yBot < CONFIG.MIN_TAP_ZONE * this.H) { this.fail('wrong', lane); return; }
+    if (yBot < CONFIG.MIN_TAP_ZONE * this.H) { if (!this.relaxed) this.fail('wrong', lane); return; }
 
     this.hit(lane, srcId, side);
   }
@@ -218,7 +234,7 @@ export class Game {
     // 特效
     const x = (lane + 0.5) * this.laneW;
     const y = Math.min(yBot, this.H - 30) - 14;
-    if (store.setting('particles')) this.particles.spawn(x, y, this.theme.accent, grade === 'perfect' ? 16 : 9);
+    if (store.setting('particles')) this.particles.spawn(x, y, CONFIG.LANE_COLORS[lane][1], grade === 'perfect' ? 16 : 9);
     this.floaters.push({ text: t(`judge.${grade}`), color: GRADE_COLOR[grade], x, y: y - 24, t: performance.now() });
 
     this.updateHud();
@@ -347,6 +363,10 @@ export class Game {
     if (this.status === 'playing') {
       this.playMs += dt * 1000;
       this.cb += dt * (c.song.bpm / 60) * this.speedMult;
+      // 轻松模式:方块到底部就停住,等玩家点中再继续
+      if (this.relaxed && this.expected < c.ticks.length) {
+        this.cb = Math.min(this.cb, c.ticks[this.expected].startBeat);
+      }
 
       // 长按积分累积
       for (const [src, h] of this.activeHolds) {
@@ -359,10 +379,10 @@ export class Game {
           h.accrued = acc;
           this.updateHud();
         }
-        if (h.accrued >= tk.holdBeats) { // 按满,自动收音
+        if (h.accrued >= tk.holdBeats - 1e-6) { // 按满,自动收音
           const lane = this.lanes[h.idx][0];
           this.floaters.push({
-            text: `+${Math.round(h.bonus)}`, color: '#ffd166',
+            text: `+${Math.round(h.bonus)}`, color: '#f57c00',
             x: (lane + 0.5) * this.laneW, y: this.H * 0.55, t: now,
           });
           this.release(src);
@@ -386,8 +406,9 @@ export class Game {
   completeLap() {
     const finished = this.lap;
     if (finished <= CONFIG.MAX_CROWNS) this.crowns = finished;
+    if (this.relaxed && finished >= CONFIG.MAX_CROWNS) { this.win(); return; }
     this.lap++;
-    this.speedMult *= CONFIG.SPEED_STEP;
+    this.speedMult *= this.relaxed ? CONFIG.RELAXED_SPEED_STEP : CONFIG.SPEED_STEP;
     this.cb -= this.compiled.totalBeats + CONFIG.LAP_GAP_BEATS;
     this.resetLap();
     this.banner = {
@@ -396,6 +417,18 @@ export class Game {
       t: performance.now(),
     };
     this.updateHud();
+  }
+
+  /** 轻松模式集满皇冠:撒花庆祝后进入结算 */
+  win() {
+    this.status = 'won';
+    this.releaseAllHolds();
+    this.banner = { text: t('game.won'), sub: '♛♛♛', t: performance.now() };
+    if (store.setting('particles')) {
+      for (let k = 1; k <= 5; k++) this.particles.spawn((this.W * k) / 6, this.H * 0.45, this.theme.accent, 24);
+    }
+    this.updateHud();
+    setTimeout(() => { if (this.status === 'won') this.finishRun(); }, 1700);
   }
 
   updateHud() {
@@ -416,32 +449,34 @@ export class Game {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // 缓慢漂浮的光晕
-    const drift = now / 1000;
-    for (let k = 0; k < 2; k++) {
-      const gx = W * (0.25 + 0.5 * k) + Math.sin(drift * 0.21 + k * 2.6) * W * 0.16;
-      const gy = H * (0.3 + 0.35 * k) + Math.cos(drift * 0.17 + k) * H * 0.12;
-      const rad = ctx.createRadialGradient(gx, gy, 0, gx, gy, W * 0.4);
-      rad.addColorStop(0, 'rgba(255,255,255,0.045)');
-      rad.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = rad;
-      ctx.fillRect(0, 0, W, H);
+    // 轨道:交替的半透明白条
+    for (let l = 0; l < CONFIG.LANES; l++) {
+      ctx.fillStyle = l % 2 ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.42)';
+      ctx.fillRect(l * this.laneW, 0, this.laneW, H);
     }
 
-    // 轨道分隔线
-    ctx.strokeStyle = 'rgba(255,255,255,0.07)';
-    ctx.lineWidth = 1;
-    for (let l = 1; l < CONFIG.LANES; l++) {
-      ctx.beginPath();
-      ctx.moveTo(l * this.laneW, 0);
-      ctx.lineTo(l * this.laneW, H);
-      ctx.stroke();
+    // 专辑主题的小图案缓缓向上飘
+    const deco = this.theme.deco || [];
+    if (deco.length) {
+      const sec = now / 1000;
+      ctx.textAlign = 'center';
+      ctx.globalAlpha = 0.3;
+      for (let k = 0; k < 9; k++) {
+        const size = 26 + (k % 3) * 10;
+        const span = H + 100;
+        const y = H + 50 - ((sec * (12 + (k % 4) * 5) + (k * span) / 9) % span);
+        const x = W * (((k * 0.37) % 1) * 0.9 + 0.05) + Math.sin(sec * 0.6 + k) * 14;
+        ctx.font = `${size}px ${FONT}`;
+        ctx.fillStyle = INK;
+        ctx.fillText(deco[k % deco.length], x, y);
+      }
+      ctx.globalAlpha = 1;
     }
 
     // 点空的红闪
     if (this.wrongFlash && now - this.wrongFlash.t < 700) {
       const a = 0.55 * (1 - (now - this.wrongFlash.t) / 700) * (Math.sin(now / 55) * 0.3 + 0.7);
-      ctx.fillStyle = `rgba(255,60,80,${a.toFixed(3)})`;
+      ctx.fillStyle = `rgba(255,110,130,${a.toFixed(3)})`;
       ctx.fillRect(this.wrongFlash.lane * this.laneW, 0, this.laneW, H);
     }
 
@@ -465,40 +500,70 @@ export class Game {
     for (const f of this.floaters) {
       const p = (now - f.t) / 650;
       ctx.globalAlpha = 1 - p;
-      ctx.fillStyle = f.color;
-      ctx.font = '800 20px "Segoe UI", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(f.text, f.x, f.y - p * 46);
+      this.label(f.text, f.x, f.y - p * 46, 22, f.color);
       ctx.globalAlpha = 1;
     }
 
     // 连击
     if (this.combo >= 3) {
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(255,255,255,0.92)';
-      ctx.font = '800 44px "Segoe UI", sans-serif';
-      ctx.shadowColor = this.theme.accent;
-      ctx.shadowBlur = 24;
-      ctx.fillText(String(this.combo), W / 2, H * 0.2);
-      ctx.shadowBlur = 0;
-      ctx.font = '700 15px "Segoe UI", sans-serif';
-      ctx.fillStyle = 'rgba(255,255,255,0.6)';
-      ctx.fillText(t('combo.text'), W / 2, H * 0.2 + 24);
+      this.label(String(this.combo), W / 2, H * 0.2, 48, this.theme.accent);
+      this.label(t('combo.text'), W / 2, H * 0.2 + 24, 16, INK);
     }
 
     // 圈数横幅
     if (this.banner && now - this.banner.t < 1600) {
       const p = (now - this.banner.t) / 1600;
       ctx.globalAlpha = p < 0.15 ? p / 0.15 : p > 0.75 ? (1 - p) / 0.25 : 1;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#fff';
-      ctx.font = '800 40px "Segoe UI", sans-serif';
-      ctx.fillText(this.banner.text, W / 2, H * 0.4);
-      ctx.font = '700 20px "Segoe UI", sans-serif';
-      ctx.fillStyle = '#ffd166';
-      ctx.fillText(this.banner.sub, W / 2, H * 0.4 + 34);
+      this.label(this.banner.text, W / 2, H * 0.4, 46, '#f43f93');
+      this.label(this.banner.sub, W / 2, H * 0.4 + 36, 24, '#f57c00');
       ctx.globalAlpha = 1;
     }
+  }
+
+  /** 带白色描边的圆润文字;自动收在屏幕内 */
+  label(text, x, y, size, color) {
+    const { ctx } = this;
+    ctx.font = `700 ${size}px ${FONT}`;
+    ctx.textAlign = 'center';
+    const half = ctx.measureText(text).width / 2 + 8;
+    const cx = half * 2 > this.W ? this.W / 2 : Math.min(this.W - half, Math.max(half, x));
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(5, size * 0.2);
+    ctx.strokeStyle = '#fff';
+    ctx.strokeText(text, cx, y);
+    ctx.fillStyle = color;
+    ctx.fillText(text, cx, y);
+  }
+
+  /** 方块上的小脸。mood: smile | happy | sad */
+  face(cx, cy, s, mood, blink) {
+    const { ctx } = this;
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = Math.max(2, s * 0.09);
+    ctx.lineCap = 'round';
+    for (const d of [-1, 1]) {
+      const ex = cx + d * s * 0.3;
+      const ey = cy - s * 0.12;
+      ctx.beginPath();
+      if (mood === 'happy') {           // ^ ^
+        ctx.arc(ex, ey + s * 0.06, s * 0.12, Math.PI, 0);
+        ctx.stroke();
+      } else {
+        ctx.ellipse(ex, ey, s * 0.09, blink ? s * 0.02 : s * 0.12, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.save();
+      ctx.globalAlpha *= 0.35;          // 腮红
+      ctx.beginPath();
+      ctx.arc(cx + d * s * 0.5, cy + s * 0.12, s * 0.09, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.beginPath();
+    if (mood === 'sad') ctx.arc(cx, cy + s * 0.34, s * 0.16, Math.PI * 1.15, Math.PI * 1.85);
+    else ctx.arc(cx, cy + s * 0.06, s * 0.18, Math.PI * 0.12, Math.PI * 0.88);
+    if (mood === 'happy') ctx.fill(); else ctx.stroke();
   }
 
   drawTile(i, tk, yBot, hTile, now) {
@@ -512,41 +577,51 @@ export class Game {
       const hitThis = (this.hitMask[i] & (1 << s)) !== 0;
       let alpha = 1;
       if (hitThis && info) {
+        let holding = false;
+        for (const [, hh] of this.activeHolds) if (hh.idx === i) holding = true;
         const p = (now - info.t) / 260;
-        if (p >= 1) continue;
-        alpha = 0.45 * (1 - p);
+        if (p >= 1 && !holding) continue;
+        alpha = holding ? 0.85 : 0.7 * (1 - p);
       }
       const x = lane * this.laneW + 3;
       const w = this.laneW - 6;
       const yTop = yBot - hTile;
 
+      const [light, deep] = CONFIG.LANE_COLORS[lane];
+      const isNext = i === this.expected && !hitThis;
+
       ctx.globalAlpha = alpha;
-      // 主体
+      // 主体:糖果色圆角块
       const grad = ctx.createLinearGradient(0, yTop, 0, yBot);
       if (isFailTile) {
-        const pulse = Math.sin(now / 90) * 0.25 + 0.6;
-        grad.addColorStop(0, `rgba(255,70,90,${pulse})`);
-        grad.addColorStop(1, 'rgba(160,20,40,0.95)');
-      } else if (hitThis) {
-        grad.addColorStop(0, this.theme.accent);
-        grad.addColorStop(1, '#ffffff');
+        grad.addColorStop(0, '#b9a9cc');
+        grad.addColorStop(1, '#8f7ba8');
       } else {
-        grad.addColorStop(0, '#20222e');
-        grad.addColorStop(1, '#07080d');
+        grad.addColorStop(0, light);
+        grad.addColorStop(1, deep);
       }
       ctx.fillStyle = grad;
-      this.rr(x, yTop, w, hTile, 7);
+      this.rr(x, yTop, w, hTile, 18);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
-      ctx.lineWidth = 1;
-      this.rr(x, yTop, w, hTile, 7);
+      // 下一块:脉动的亮边,提示该点哪里
+      const pulse = isNext ? Math.sin(now / 160) * 0.5 + 0.5 : 0;
+      ctx.strokeStyle = isNext ? '#fff' : 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = isNext ? 4 + pulse * 3 : 2.5;
       ctx.stroke();
+      // 顶部高光
+      if (hTile > 30) {
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        this.rr(x + 10, yTop + 7, w - 20, 7, 4);
+        ctx.fill();
+      }
+      const faceSize = Math.min(w * 0.62, hTile * 0.72, 64);
+      const starting = i === 0 && this.status === 'ready' && !hitThis;
 
       // 长按块:中央轨道 + 进度
       if (tk.type === 'hold' && !hitThis) {
         const cx = x + w / 2;
-        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-        ctx.lineWidth = 6;
+        ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+        ctx.lineWidth = 10;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(cx, yTop + 14);
@@ -559,8 +634,8 @@ export class Game {
         if (held) {
           const frac = held.accrued / tk.holdBeats;
           const cx = x + w / 2;
-          ctx.strokeStyle = this.theme.accent;
-          ctx.lineWidth = 6;
+          ctx.strokeStyle = '#fff27a';
+          ctx.lineWidth = 10;
           ctx.lineCap = 'round';
           ctx.globalAlpha = 0.95;
           ctx.beginPath();
@@ -570,14 +645,23 @@ export class Game {
         }
       }
 
-      // 起始块文字
-      if (i === 0 && this.status === 'ready' && !hitThis) {
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = '#fff';
-        ctx.font = '800 17px "Segoe UI", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(t('game.start'), x + w / 2, yBot - hTile / 2 + 6);
+      // 小脸:长按块画在底部(起拍处),普通块居中
+      ctx.globalAlpha = alpha;
+      const long = tk.type === 'hold' && hTile > faceSize * 2;
+      const fy = long ? yBot - faceSize * 0.75 : yBot - hTile / 2 + 3;
+      if (long) {
+        ctx.fillStyle = deep;
+        ctx.beginPath();
+        ctx.arc(x + w / 2, fy, faceSize * 0.62, 0, Math.PI * 2);
+        ctx.fill();
       }
+      if (faceSize > 14) {
+        const blink = (now + i * 700) % 3200 < 130;
+        this.face(x + w / 2, fy, faceSize, hitThis ? 'happy' : isFailTile ? 'sad' : 'smile', blink);
+      }
+
+      // 起始块文字
+      if (starting) this.label(t('game.start'), x + w / 2, yTop - 12, 24, deep);
       ctx.globalAlpha = 1;
     }
   }

@@ -1,9 +1,10 @@
 // 结算屏:分数、星级动画、判定统计。
 
-import { i18n } from '../i18n.js';
+import { i18n, t } from '../i18n.js';
 
 export function showResults(res) {
   const $ = (id) => document.getElementById(id);
+  $('res-cheer').textContent = t(`res.cheer${res.stars}`);
   $('res-song-title').textContent = i18n.pick(res.song.title);
   $('res-song-composer').textContent = i18n.pick(res.song.composer);
   $('res-score').textContent = String(res.score);

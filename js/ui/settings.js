@@ -35,6 +35,7 @@ export function initSettings(hooks) {
   };
   bindToggle('set-particles', 'particles');
   bindToggle('set-revive', 'revive');
+  bindToggle('set-relaxed', 'relaxed', () => hooks.onRelaxedChange?.());
   bindToggle('set-unlockall', 'unlockAll', () => hooks.onUnlockChange?.());
 
   $('btn-reset-save').addEventListener('click', () => {
@@ -48,5 +49,6 @@ export function syncSettings() {
   document.getElementById('set-lang').value = i18n.lang;
   document.getElementById('set-particles').checked = !!store.setting('particles');
   document.getElementById('set-revive').checked = !!store.setting('revive');
+  document.getElementById('set-relaxed').checked = !!store.setting('relaxed');
   document.getElementById('set-unlockall').checked = !!store.setting('unlockAll');
 }

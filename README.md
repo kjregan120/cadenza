@@ -1,10 +1,10 @@
 # Cadenza
 
-A Piano Tiles-style rhythm game for the browser: tap the black tiles as they fall, and each tap plays the next note of a public-domain piece on a synthesized piano.
+A Piano Tiles-style rhythm game for the browser: tap the smiling candy-coloured tiles as they fall, and each tap plays the next note of a public-domain piece on a synthesized piano.
 
 **Play it here: https://appleweiping.github.io/cadenza/** (works on phones too)
 
-<img src="docs/cadenza.gif" width="300" alt="Playing Für Elise: tiles fall, each tap scores a PERFECT and plays a note">
+<img src="docs/play.png" width="300" alt="Smiling candy-coloured tiles falling in four lanes">
 
 [中文说明](README.zh-CN.md)
 
@@ -18,7 +18,12 @@ A Piano Tiles-style rhythm game for the browser: tap the black tiles as they fal
 | Pause | Pause button, top right | `Esc` |
 | Switch language | `EN` / `中文` button in the menu header | |
 
-Tapping an empty lane or letting a tile fall off the bottom ends the run (you get one free revive). Hits are graded by how low the tile is when you tap: PERFECT, GREAT or GOOD. Finishing the piece once earns a crown and the next lap is 16% faster; after three crowns it keeps speeding up until you miss.
+The menu has two modes:
+
+- **Relaxed** (default): you can't fail. The music stops and waits at the next tile, wrong taps only show a hint, and the song ends with a celebration after three laps. Laps get 6% faster.
+- **Challenge**: tapping an empty lane or letting a tile fall off the bottom ends the run (you get one free revive).
+
+Hits are graded by how low the tile is when you tap: PERFECT, GREAT or GOOD. Finishing the piece once earns a crown, up to three. In Challenge each lap is 16% faster than the last, and it keeps speeding up until you miss.
 
 The language follows your browser on first visit (Chinese if it is set to Chinese, English otherwise) and the header button remembers your choice.
 
@@ -56,8 +61,9 @@ The library has 167 pieces in 14 albums, 9,222 tiles in total (both numbers are 
 ## Add a song
 
 1. Add an object like the one above to the album file in `js/data/songs/` (one file per album; albums are listed in `js/data/collections.js`).
-2. Run `node tools/validate-charts.mjs`. It compiles every chart and checks note names, lengths, minimum length, double-tile balance, unique ids and album references. CI runs the same script on every push and before every Pages deploy.
-3. Reload the page. The song shows up in its album.
+2. Run `node tools/validate-charts.mjs`. It compiles every chart and checks note names, lengths, minimum length, double-tile balance, unique ids and album references. CI runs the same script on every push.
+3. Optionally give it a picture in `js/data/song-icons.js`.
+4. Reload the page. The song shows up in its album.
 
 Only add pieces that are traditional or whose composer died more than 70 years ago, and put the composer in the `composer` field.
 
@@ -82,6 +88,8 @@ It needs a local server (not `file://`) because it uses ES modules. There are no
 ## Credits
 
 Gameplay is inspired by *Piano Tiles 2*; this project is not affiliated with its publisher and uses none of its assets. Every piece is a traditional tune or by a composer who died more than 70 years ago, with one exception: *Cielito Lindo* (Quirino Mendoza, died 1957, published 1882) is public domain in the US but not yet in countries that use life + 70 years.
+
+The [Fredoka](https://github.com/hafontia/Fredoka-One) font in `assets/fonts/` is under the SIL Open Font License.
 
 ## License
 

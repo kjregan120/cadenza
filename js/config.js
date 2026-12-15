@@ -13,6 +13,7 @@ export const CONFIG = {
 
   // 圈数 / 加速(与《钢琴块2》一致:每圈提速,前三圈发皇冠,之后无限刷分)
   SPEED_STEP: 1.16,
+  RELAXED_SPEED_STEP: 1.06, // 轻松模式:每圈只快一点点,集满皇冠后自动结束
   MAX_CROWNS: 3,
   LAP_GAP_BEATS: 2,       // 两圈之间的空拍
   MISS_GRACE_BEATS: 0.25, // 方块底边越过屏幕底部多少拍后仍未点中 → 判定漏块
@@ -21,6 +22,12 @@ export const CONFIG = {
   REVIVE_REWIND_VB: 1.0,  // 复活时回退整整一屏的拍数
 
   // 视觉
+  LANE_COLORS: [           // 每条轨道的糖果色 [浅, 深]
+    ['#ff8cc3', '#f43f93'],
+    ['#ffc24d', '#fb8c00'],
+    ['#4fdca6', '#0fae78'],
+    ['#8fa2ff', '#5b63f5'],
+  ],
   TILE_GAP: 5,            // 方块之间的像素间隙
   VB_BY_DIFF: { 1: 4.2, 2: 4.0, 3: 3.6, 4: 3.2, 5: 2.9 }, // 难度→一屏可见拍数(未指定 vb 时)
 

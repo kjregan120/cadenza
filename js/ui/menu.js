@@ -3,10 +3,13 @@
 
 import { COLLECTIONS } from '../data/collections.js';
 import { SONGS } from '../data/songs/index.js';
+import { SONG_ICONS } from '../data/song-icons.js';
 import { store } from '../storage.js';
 import { i18n, t } from '../i18n.js';
+import { playClick } from '../audio/piano.js';
 
-function songCard(song, col, onSelect) {
+function songCard(song, col, onSelect, idx) {
+  const icon = SONG_ICONS[song.id] ?? col.theme.deco[idx % col.theme.deco.length];
   const rec = store.song(song.id);
   const el = document.createElement('div');
   el.className = 'song-card';
@@ -15,6 +18,7 @@ function songCard(song, col, onSelect) {
   const stars = Array.from({ length: 3 }, (_, i) =>
     `<span class="${i < rec.stars ? '' : 'off'}">★</span>`).join('');
   el.innerHTML = `
+    <div class="song-icon">${icon}</div>
     <div class="song-info">
       <div class="song-title">${i18n.pick(song.title)}</div>
       <div class="song-composer">${i18n.pick(song.composer)}</div>
@@ -29,9 +33,27 @@ function songCard(song, col, onSelect) {
   return el;
 }
 
+/** 顶部的模式切换:轻松 / 挑战 */
+function modeSwitch(onSelect) {
+  const box = document.createElement('div');
+  box.className = 'mode-switch';
+  for (const [id, icon, on] of [['relaxed', '😊', true], ['challenge', '⚡', false]]) {
+    const b = document.createElement('button');
+    const active = !!store.setting('relaxed') === on;
+    b.className = `mode-btn ${id}${active ? ' active' : ''}`;
+    b.setAttribute('aria-pressed', String(active));
+    b.innerHTML = `<span class="mode-icon">${icon}</span>
+      <span><b>${t(`mode.${id}`)}</b><small>${t(`mode.${id}Sub`)}</small></span>`;
+    b.addEventListener('click', () => { store.setSetting('relaxed', on); playClick(); renderMenu(onSelect); });
+    box.appendChild(b);
+  }
+  return box;
+}
+
 export function renderMenu(onSelect) {
   const root = document.getElementById('collection-list');
   root.innerHTML = '';
+  root.appendChild(modeSwitch(onSelect));
   const totalStars = store.totalStars();
   const unlockAll = store.setting('unlockAll');
 
@@ -58,7 +80,7 @@ export function renderMenu(onSelect) {
 
     const grid = document.createElement('div');
     grid.className = 'song-grid';
-    for (const s of songs) grid.appendChild(songCard(s, col, onSelect));
+    songs.forEach((s, idx) => grid.appendChild(songCard(s, col, onSelect, idx)));
     sec.appendChild(grid);
     root.appendChild(sec);
   }

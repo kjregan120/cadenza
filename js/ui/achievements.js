@@ -87,14 +87,15 @@ export function renderAchievements() {
   }
 }
 
-/** 成就解锁 Toast */
+/** 成就解锁 Toast;一次解锁多个时合并成一条,避免挡住结算屏 */
 export function toastAchievements(list) {
   const root = document.getElementById('toast-root');
-  for (const a of list) {
-    const el = document.createElement('div');
-    el.className = 'toast';
-    el.innerHTML = `<span class="t-icon">${a.icon}</span><span>${t('ach.unlocked')} · <b>${i18n.pick(a.name)}</b></span>`;
-    root.appendChild(el);
-    setTimeout(() => el.remove(), 4000);
-  }
+  if (!list.length) return;
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = list.length === 1
+    ? `<span class="t-icon">${list[0].icon}</span><span>${t('ach.unlocked')} · <b>${i18n.pick(list[0].name)}</b></span>`
+    : `<span class="t-icon">${list.slice(0, 4).map((a) => a.icon).join('')}</span><b>${t('ach.unlockedMany', { n: list.length })}</b>`;
+  root.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
 }

@@ -5,17 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Cadenza</title>
 <meta name="description" content="Cadenza: a tap-the-black-tiles piano rhythm game for the browser, with 167 public-domain pieces and a synthesized piano.">
-<meta name="theme-color" content="#0d1022">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%230d1022'/><rect x='14' y='10' width='20' height='44' rx='4' fill='%23ffffff'/><rect x='40' y='30' width='20' height='44' rx='4' fill='%237c5cff'/><rect x='66' y='50' width='20' height='40' rx='4' fill='%2338bdf8'/></svg>">
+<meta name="theme-color" content="#8fdcff">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='26' fill='%23f43f93'/><circle cx='32' cy='44' r='8' fill='white'/><circle cx='68' cy='44' r='8' fill='white'/><path d='M30 62q20 22 40 0' stroke='white' stroke-width='8' fill='none' stroke-linecap='round'/></svg>">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<!-- 吉祥物:戴耳机的小猫 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mascot" viewBox="0 0 120 120">
+    <path d="M24 52 20 16q0-5 5-3l27 17zM96 52l4-36q0-5-5-3L68 30z" fill="#ffb13d"/>
+    <path d="M29 38 27 23l13 9zM91 38l2-15-13 9z" fill="#ff8cc3"/>
+    <ellipse cx="60" cy="66" rx="43" ry="39" fill="#ffc65c"/>
+    <path d="M60 28v13M48 30l2 10M72 30l-2 10" stroke="#f08c00" stroke-width="5" stroke-linecap="round"/>
+    <path d="M17 64C14 8 106 8 103 64" fill="none" stroke="#7c5cff" stroke-width="7"/>
+    <rect x="8" y="54" width="17" height="30" rx="8" fill="#7c5cff"/><rect x="95" y="54" width="17" height="30" rx="8" fill="#7c5cff"/>
+    <ellipse cx="44" cy="64" rx="6.5" ry="8" fill="#4a2c6d"/><ellipse cx="76" cy="64" rx="6.5" ry="8" fill="#4a2c6d"/>
+    <circle cx="46" cy="61" r="2.6" fill="#fff"/><circle cx="78" cy="61" r="2.6" fill="#fff"/>
+    <circle cx="34" cy="78" r="6" fill="#ff8f9f" opacity=".75"/><circle cx="86" cy="78" r="6" fill="#ff8f9f" opacity=".75"/>
+    <path d="M56 73h8l-4 5z" fill="#f43f93"/>
+    <path d="M60 78q-6 9-13 3M60 78q6 9 13 3" fill="none" stroke="#4a2c6d" stroke-width="3.2" stroke-linecap="round"/>
+  </symbol>
+</svg>
 <div id="app">
 
   <!-- ══════════ 主菜单 / 选曲 ══════════ -->
   <section id="screen-menu" class="screen">
     <header class="menu-header">
       <div class="logo">
+        <svg class="logo-cat" aria-hidden="true"><use href="#mascot"/></svg>
         <span class="logo-main">Cadenza</span>
         <span class="logo-sub" data-i18n="menu.logoSub"></span>
       </div>
@@ -69,7 +86,8 @@
   <!-- ══════════ 结算 ══════════ -->
   <section id="screen-results" class="screen hidden">
     <div class="results-card">
-      <p class="res-label" data-i18n="res.title"></p>
+      <svg class="res-cat" aria-hidden="true"><use href="#mascot"/></svg>
+      <p class="res-label" id="res-cheer"></p>
       <h2 id="res-song-title"></h2>
       <p id="res-song-composer"></p>
       <div id="res-stars">
@@ -101,6 +119,8 @@
           <select id="set-lang"><option value="zh">中文</option><option value="en">English</option></select></label>
         <label class="set-row"><span data-i18n="settings.particles"></span>
           <input type="checkbox" id="set-particles"></label>
+        <label class="set-row"><span data-i18n="settings.relaxed"></span>
+          <input type="checkbox" id="set-relaxed"></label>
         <label class="set-row"><span data-i18n="settings.revive"></span>
           <input type="checkbox" id="set-revive"></label>
         <label class="set-row"><span data-i18n="settings.unlockAll"></span>

@@ -10,7 +10,7 @@ const DEFAULTS = () => ({
   exp: 0,
   ach: [],            // 已解锁成就 id
   stats: { plays: 0, taps: 0, perfects: 0, maxCombo: 0, maxLap: 1, playMs: 0, fullCrowns: 0 },
-  settings: { volume: 0.9, lang: null, particles: true, revive: true, unlockAll: false },
+  settings: { volume: 0.9, lang: null, particles: true, revive: true, relaxed: true, unlockAll: false },
 });
 
 function load() {
